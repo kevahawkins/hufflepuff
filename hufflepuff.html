@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Книга с изображениями</title>
+
+<style>
+/* =========================================================
+   ОБЩИЕ НАСТРОЙКИ
+   ========================================================= */
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+
+    font-family:Arial, Helvetica, sans-serif;
+
+    background:
+        radial-gradient(circle at center, #555 0%, #2b2b2b 50%, #151515 100%);
+
+    color:white;
+    overflow:hidden;
+}
+
+/* =========================================================
+   КОНТЕЙНЕР КНИГИ
+   ========================================================= */
+
+.book-wrapper{
+    width:min(1200px, 95vw);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+}
+
+/* =========================================================
+   КНИГА
+   ========================================================= */
+
+.book{
+    position:relative;
+
+    width:100%;
+    aspect-ratio: 1.6 / 1;
+
+    display:flex;
+
+    border-radius:12px;
+
+    background:
+        linear-gradient(
+            90deg,
+            #d8c9a7 0%,
+            #f8f1df 12%,
+            #fffaf0 50%,
+            #f8f1df 88%,
+            #d8c9a7 100%
+        );
+
+    box-shadow:
+        0 25px 60px rgba(0,0,0,.55),
+        inset 0 0 20px rgba(0,0,0,.08);
+
+    overflow:hidden;
+}
+
+/* Центральный изгиб книги */
+.book::before{
+    content:"";
+    position:absolute;
+    top:0;
+    bottom:0;
+    left:50%;
+    width:30px;
+    transform:translateX(-50%);
+
+    background:
+        linear-gradient(
+            90deg,
+            rgba(0,0,0,.15),
+            rgba(255,255,255,.5),
+            rgba(0,0,0,.15)
+        );
+
+    z-index:5;
+}
+
+/* =========================================================
+   СТРАНИЦЫ
+   ========================================================= */
+
+.page{
+    position:relative;
+    width:50%;
+    height:100%;
+    padding:22px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    overflow:hidden;
+}
+
+.page.left{
+    border-right:1px solid rgba(0,0,0,.08);
+}
+
+.page.right{
+    border-left:1px solid rgba(0,0,0,.08);
+}
+
+.page img{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+
+    border-radius:8px;
+
+    background:white;
+
+    box-shadow:
+        0 8px 20px rgba(0,0,0,.15);
+
+    user-select:none;
+    pointer-events:none;
+}
+
+/* =========================================================
+   АНИМАЦИЯ ПЕРЕЛИСТЫВАНИЯ
+   ========================================================= */
+
+.page.animating{
+    animation: pageTurn .35s ease;
+}
+
+@keyframes pageTurn{
+    0%{
+        opacity:0.3;
+        transform:scale(0.96);
+    }
+    100%{
+        opacity:1;
+        transform:scale(1);
+    }
+}
+
+/* =========================================================
+   ЗОНЫ КЛИКА
+   ========================================================= */
+
+.click-zone{
+    position:absolute;
+    top:0;
+    bottom:0;
+    width:50%;
+    z-index:20;
+    cursor:pointer;
+}
+
+.click-left{
+    left:0;
+}
+
+.click-right{
+    right:0;
+}
+
+/* =========================================================
+   ПАНЕЛЬ УПРАВЛЕНИЯ
+   ========================================================= */
+
+.controls{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:12px;
+}
+
+button{
+    border:none;
+    border-radius:8px;
+
+    padding:12px 18px;
+
+    background:#ffffff;
+    color:#222;
+
+    font-size:16px;
+    cursor:pointer;
+
+    transition:.2s;
+}
+
+button:hover{
+    transform:translateY(-2px);
+}
+
+button:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+    transform:none;
+}
+
+.info{
+    font-size:16px;
+    min-width:220px;
+    text-align:center;
+}
+
+/* =========================================================
+   МОБИЛЬНАЯ ВЕРСИЯ
+   ========================================================= */
+
+@media (max-width: 768px){
+
+    .book{
+        aspect-ratio: 1.2 / 1;
+    }
+
+    .page{
+        padding:10px;
+    }
+
+    .info{
+        font-size:14px;
+    }
+
+    button{
+        font-size:14px;
+        padding:10px 14px;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="book-wrapper">
+
+    <!-- КНИГА -->
+    <div class="book" id="book">
+
+        <!-- Левая страница -->
+        <div class="page left" id="leftPage">
+            <img id="leftImage" alt="Левая страница">
+        </div>
+
+        <!-- Правая страница -->
+        <div class="page right" id="rightPage">
+            <img id="rightImage" alt="Правая страница">
+        </div>
+
+        <!-- Зоны клика -->
+        <div class="click-zone click-left" id="clickLeft"></div>
+        <div class="click-zone click-right" id="clickRight"></div>
+
+    </div>
+
+    <!-- Управление -->
+    <div class="controls">
+
+        <button id="prevBtn">◀ Назад</button>
+
+        <div class="info" id="pageInfo"></div>
+
+        <button id="nextBtn">Вперёд ▶</button>
+
+    </div>
+
+</div>
+
+<script>
+/* =========================================================
+   ВАЖНО!
+   =========================================================
+
+   СЮДА ВСТАВЛЯЙТЕ СВОИ ИЗОБРАЖЕНИЯ.
+
+   Каждая строка = одна страница книги.
+
+   Пример:
+
+   const images = [
+       "photos/001.jpg",
+       "photos/002.jpg",
+       "photos/003.jpg",
+       "photos/004.jpg"
+   ];
+
+   Левая страница = чётный индекс
+   Правая страница = следующий индекс
+
+   То есть:
+   images[0] = стр.1
+   images[1] = стр.2
+   images[2] = стр.3
+   images[3] = стр.4
+
+   ========================================================= */
+
+const images = [
+    "http://forumstatic.ru/files/001c/aa/ec/77025.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/40261.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/88605.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/32435.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/86064.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/47516.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/68111.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/20683.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/11513.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/62817.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/78604.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/11854.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/86154.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/16085.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/11283.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/72460.jpg",
+    "https://forumstatic.ru/files/001c/aa/ec/97094.jpg"
+
+];
+
+/* =========================================================
+   ЛОГИКА КНИГИ
+   ========================================================= */
+
+/*
+    spreadIndex хранит индекс ЛЕВОЙ страницы текущего разворота.
+
+    Разворот 1:
+    [0] [1]
+
+    Разворот 2:
+    [2] [3]
+
+    Разворот 3:
+    [4] [5]
+*/
+let spreadIndex = 0;
+
+const leftImage  = document.getElementById("leftImage");
+const rightImage = document.getElementById("rightImage");
+
+const leftPage   = document.getElementById("leftPage");
+const rightPage  = document.getElementById("rightPage");
+
+const pageInfo   = document.getElementById("pageInfo");
+
+const prevBtn    = document.getElementById("prevBtn");
+const nextBtn    = document.getElementById("nextBtn");
+
+/* =========================================================
+   ОБНОВЛЕНИЕ РАЗВОРОТА
+   ========================================================= */
+
+function updateBook(animated = true)
+{
+    const leftIndex  = spreadIndex;
+    const rightIndex = spreadIndex + 1;
+
+    // Левая страница
+    if(leftIndex < images.length)
+    {
+        leftImage.src = images[leftIndex];
+        leftImage.style.display = "block";
+    }
+    else
+    {
+        leftImage.style.display = "none";
+    }
+
+    // Правая страница
+    if(rightIndex < images.length)
+    {
+        rightImage.src = images[rightIndex];
+        rightImage.style.display = "block";
+    }
+    else
+    {
+        rightImage.style.display = "none";
+    }
+
+    // Анимация
+    if(animated)
+    {
+        leftPage.classList.remove("animating");
+        rightPage.classList.remove("animating");
+
+        void leftPage.offsetWidth;
+
+        leftPage.classList.add("animating");
+        rightPage.classList.add("animating");
+    }
+
+    // Номера страниц
+    const leftNumber = leftIndex + 1;
+    const rightNumber = Math.min(rightIndex + 1, images.length);
+
+    pageInfo.textContent =
+        `страницы ${leftNumber}–${rightNumber} из ${images.length}`;
+
+    // Кнопки
+    prevBtn.disabled = spreadIndex <= 0;
+    nextBtn.disabled = spreadIndex + 2 >= images.length;
+}
+
+/* =========================================================
+   ПЕРЕЛИСТЫВАНИЕ
+   ========================================================= */
+
+function nextSpread()
+{
+    if(spreadIndex + 2 < images.length)
+    {
+        spreadIndex += 2;
+        updateBook();
+    }
+}
+
+function prevSpread()
+{
+    if(spreadIndex - 2 >= 0)
+    {
+        spreadIndex -= 2;
+        updateBook();
+    }
+}
+
+/* =========================================================
+   КНОПКИ
+   ========================================================= */
+
+nextBtn.addEventListener("click", nextSpread);
+prevBtn.addEventListener("click", prevSpread);
+
+/* =========================================================
+   КЛИК ПО ПОЛОВИНАМ КНИГИ
+   ========================================================= */
+
+document
+.getElementById("clickRight")
+.addEventListener("click", nextSpread);
+
+document
+.getElementById("clickLeft")
+.addEventListener("click", prevSpread);
+
+/* =========================================================
+   КЛАВИАТУРА
+   ========================================================= */
+
+document.addEventListener("keydown", (e)=>
+{
+    if(e.key === "ArrowRight")
+    {
+        nextSpread();
+    }
+
+    if(e.key === "ArrowLeft")
+    {
+        prevSpread();
+    }
+});
+
+/* =========================================================
+   ПЕРВЫЙ ЗАПУСК
+   ========================================================= */
+
+updateBook(false);
+</script>
+
+</body>
+</html>
